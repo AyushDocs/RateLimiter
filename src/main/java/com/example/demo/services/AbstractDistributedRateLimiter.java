@@ -1,20 +1,21 @@
 package com.example.demo.services;
 
-import com.example.demo.domain.RateLimiter;
-import com.example.demo.domain.RateLimiterResult;
+import java.util.Collections;
+import java.util.List;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
-import java.util.Collections;
-import java.util.List;
+import com.example.demo.domain.RateLimiter;
+import com.example.demo.domain.RateLimiterResult;
 
 public abstract class AbstractDistributedRateLimiter implements RateLimiter {
     protected final StringRedisTemplate redisTemplate;
+    // Lua scripts run atomically inside Redis (single-threaded), so check-and-modify
+    // operations cannot race between multiple app instances sharing the same key.
     @SuppressWarnings("rawtypes")
     protected final RedisScript<List> redisScript;
 
-    @SuppressWarnings("rawtypes")
     protected AbstractDistributedRateLimiter(String luaScript, StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
         this.redisScript = RedisScript.of(luaScript, List.class);
@@ -24,11 +25,8 @@ public abstract class AbstractDistributedRateLimiter implements RateLimiter {
     protected RateLimiterResult executeScript(String keyPrefix, String key, String... args) {
         if (key == null)
             throw new IllegalArgumentException("key cannot be null");
-        List<Long> result = redisTemplate.execute(
-                redisScript,
-                Collections.singletonList(keyPrefix + key),
-                args
-        );
+        final List<Long> result = redisTemplate.execute(redisScript,
+                Collections.singletonList(keyPrefix + key), (Object[]) args);
 
         if (result == null || result.size() < 2)
             throw new IllegalStateException("Unexpected Redis response: " + result);

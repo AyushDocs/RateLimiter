@@ -7,6 +7,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 public class DistributedFixedWindowRateLimiter extends AbstractDistributedRateLimiter {
     private static final String KEY_PREFIX = "ratelimiter:fw:";
 
+    // Lua runs atomically in Redis — no race between concurrent app instances.
     private static final String LUA_SCRIPT = """
         local key = KEYS[1]
         local now = tonumber(ARGV[1])

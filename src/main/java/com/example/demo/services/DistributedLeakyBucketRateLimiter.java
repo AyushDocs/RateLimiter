@@ -9,6 +9,7 @@ import java.util.List;
 public class DistributedLeakyBucketRateLimiter extends AbstractDistributedRateLimiter {
     private static final String KEY_PREFIX = "ratelimiter:lb:";
 
+    // Lua runs atomically in Redis — no race between concurrent app instances.
     private static final String LUA_SCRIPT = """
         local key = KEYS[1]
         local nowMs = tonumber(ARGV[1])

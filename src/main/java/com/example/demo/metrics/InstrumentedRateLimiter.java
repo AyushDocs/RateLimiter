@@ -4,18 +4,18 @@ import com.example.demo.domain.ObservableRateLimiter;
 import com.example.demo.domain.RateLimiter;
 import com.example.demo.domain.RateLimiterResult;
 
-import io.micrometer.core.instrument.*;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 
 public class InstrumentedRateLimiter implements RateLimiter {
-    private final RateLimiter delegate;
-    private final String algorithmTag;
+    private final RateLimiter rateLimiter;
     private final Counter allowedCounter;
     private final Counter rejectedCounter;
     private final Counter totalCounter;
 
     public InstrumentedRateLimiter(RateLimiter delegate, String algorithmTag, MeterRegistry registry) {
-        this.delegate = delegate;
-        this.algorithmTag = algorithmTag;
+        this.rateLimiter = delegate;
 
         this.totalCounter = Counter.builder("rate_limit_requests_total")
                 .description("Total number of rate limit requests")
@@ -48,7 +48,7 @@ public class InstrumentedRateLimiter implements RateLimiter {
     @Override
     public RateLimiterResult allow(String key) {
         totalCounter.increment();
-        RateLimiterResult result = delegate.allow(key);
+        RateLimiterResult result = rateLimiter.allow(key);
         if (result.allowed()) {
             allowedCounter.increment();
         } else {
