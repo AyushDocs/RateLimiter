@@ -1,3 +1,3 @@
-public record RateLimiterResult(RateLimiterResult allowed, long retryTime) {
+public record RateLimiterResult(boolean allowed, long retryTime) {
 
 }
