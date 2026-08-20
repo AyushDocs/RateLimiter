@@ -21,26 +21,26 @@ class RateLimiterConcurrencyTest {
     static Stream<Arguments> singleKeyLimiters() {
         return Stream.of(
                 Arguments.of("FixedWindow",
-                        (RateLimiter) new FixedWindowRateLimiterService(50), 50),
+                        (RateLimiter) new FixedWindowRateLimiter(50), 50),
                 Arguments.of("SlidingWindow",
-                        (RateLimiter) new SlidingWindowRateLimiterService(50), 50),
+                        (RateLimiter) new SlidingWindowRateLimiter(50), 50),
                 Arguments.of("TokenBucket",
-                        (RateLimiter) new TokenBucketRateLimiterService(50, 0.001), 50),
+                        (RateLimiter) new TokenBucketRateLimiter(50, 0.001), 50),
                 Arguments.of("LeakyBucket",
-                        (RateLimiter) new LeakyBucketRateLimiterService(50, 0.001), 50)
+                        (RateLimiter) new LeakyBucketRateLimiter(50, 0.001), 50)
         );
     }
 
     static Stream<Arguments> multiKeyLimiters() {
         return Stream.of(
                 Arguments.of("FixedWindow",
-                        (RateLimiter) new FixedWindowRateLimiterService(5)),
+                        (RateLimiter) new FixedWindowRateLimiter(5)),
                 Arguments.of("SlidingWindow",
-                        (RateLimiter) new SlidingWindowRateLimiterService(5)),
+                        (RateLimiter) new SlidingWindowRateLimiter(5)),
                 Arguments.of("TokenBucket",
-                        (RateLimiter) new TokenBucketRateLimiterService(5, 0.001)),
+                        (RateLimiter) new TokenBucketRateLimiter(5, 0.001)),
                 Arguments.of("LeakyBucket",
-                        (RateLimiter) new LeakyBucketRateLimiterService(5, 0.001))
+                        (RateLimiter) new LeakyBucketRateLimiter(5, 0.001))
         );
     }
 
@@ -123,7 +123,7 @@ class RateLimiterConcurrencyTest {
     @Test
     void fixedWindowSingleKeyRespectsLimit() throws Exception {
         int limit = 100;
-        var limiter = new FixedWindowRateLimiterService(limit);
+        var limiter = new FixedWindowRateLimiter(limit);
         var latch = new CountDownLatch(THREAD_COUNT);
         var pool = Executors.newFixedThreadPool(THREAD_COUNT);
         var accepted = new AtomicInteger(0);
@@ -153,7 +153,7 @@ class RateLimiterConcurrencyTest {
     @Test
     void slidingWindowSingleKeyRespectsLimit() throws Exception {
         int limit = 100;
-        var limiter = new SlidingWindowRateLimiterService(limit);
+        var limiter = new SlidingWindowRateLimiter(limit);
         var latch = new CountDownLatch(THREAD_COUNT);
         var pool = Executors.newFixedThreadPool(THREAD_COUNT);
         var accepted = new AtomicInteger(0);
@@ -183,7 +183,7 @@ class RateLimiterConcurrencyTest {
     @Test
     void tokenBucketSingleKeyRespectsLimit() throws Exception {
         int capacity = 100;
-        var limiter = new TokenBucketRateLimiterService(capacity, 0.001);
+        var limiter = new TokenBucketRateLimiter(capacity, 0.001);
         var latch = new CountDownLatch(THREAD_COUNT);
         var pool = Executors.newFixedThreadPool(THREAD_COUNT);
         var accepted = new AtomicInteger(0);
@@ -213,7 +213,7 @@ class RateLimiterConcurrencyTest {
     @Test
     void leakyBucketSingleKeyRespectsLimit() throws Exception {
         int capacity = 100;
-        var limiter = new LeakyBucketRateLimiterService(capacity, 0.001);
+        var limiter = new LeakyBucketRateLimiter(capacity, 0.001);
         var latch = new CountDownLatch(THREAD_COUNT);
         var pool = Executors.newFixedThreadPool(THREAD_COUNT);
         var accepted = new AtomicInteger(0);
@@ -244,7 +244,7 @@ class RateLimiterConcurrencyTest {
     void fixedWindowMultiKeyNoGlobalLock() throws Exception {
         int numKeys = THREAD_COUNT;
         int limitPerKey = 5;
-        var limiter = new FixedWindowRateLimiterService(limitPerKey);
+        var limiter = new FixedWindowRateLimiter(limitPerKey);
         var latch = new CountDownLatch(numKeys);
         var pool = Executors.newFixedThreadPool(numKeys);
         var accepted = new AtomicInteger(0);
@@ -278,7 +278,7 @@ class RateLimiterConcurrencyTest {
     void slidingWindowMultiKeyNoGlobalLock() throws Exception {
         int numKeys = THREAD_COUNT;
         int limitPerKey = 5;
-        var limiter = new SlidingWindowRateLimiterService(limitPerKey);
+        var limiter = new SlidingWindowRateLimiter(limitPerKey);
         var latch = new CountDownLatch(numKeys);
         var pool = Executors.newFixedThreadPool(numKeys);
         var accepted = new AtomicInteger(0);
@@ -312,7 +312,7 @@ class RateLimiterConcurrencyTest {
     void tokenBucketMultiKeyNoGlobalLock() throws Exception {
         int numKeys = THREAD_COUNT;
         int limitPerKey = 5;
-        var limiter = new TokenBucketRateLimiterService(limitPerKey, 0.001);
+        var limiter = new TokenBucketRateLimiter(limitPerKey, 0.001);
         var latch = new CountDownLatch(numKeys);
         var pool = Executors.newFixedThreadPool(numKeys);
         var accepted = new AtomicInteger(0);
@@ -346,7 +346,7 @@ class RateLimiterConcurrencyTest {
     void leakyBucketMultiKeyNoGlobalLock() throws Exception {
         int numKeys = THREAD_COUNT;
         int limitPerKey = 5;
-        var limiter = new LeakyBucketRateLimiterService(limitPerKey, 0.001);
+        var limiter = new LeakyBucketRateLimiter(limitPerKey, 0.001);
         var latch = new CountDownLatch(numKeys);
         var pool = Executors.newFixedThreadPool(numKeys);
         var accepted = new AtomicInteger(0);

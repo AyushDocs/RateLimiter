@@ -1,15 +1,10 @@
 package com.example.demo.services;
 
-import com.example.demo.domain.RateLimiter;
 import com.example.demo.domain.RateLimiterResult;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
 
-import java.util.Collections;
-import java.util.List;
-
-public class DistributedTokenBucketRateLimiterService implements RateLimiter {
+public class DistributedTokenBucketRateLimiter extends AbstractDistributedRateLimiter {
     private static final String KEY_PREFIX = "ratelimiter:tb:";
 
     private static final String LUA_SCRIPT = """
@@ -46,37 +41,21 @@ public class DistributedTokenBucketRateLimiterService implements RateLimiter {
 
     private final long capacity;
     private final double refillRate;
-    private final StringRedisTemplate redisTemplate;
-    private final RedisScript<List> redisScript;
 
-    public DistributedTokenBucketRateLimiterService(long capacity, double refillRate, StringRedisTemplate redisTemplate) {
-        if (capacity <= 0 || capacity > 1_000_000)
-            throw new IllegalArgumentException("capacity must be greater than 0 and less than 1e6");
-        if (refillRate <= 0 || refillRate > 1_000_000)
-            throw new IllegalArgumentException("refill rate must be greater than 0 and less than 1e6");
+    public DistributedTokenBucketRateLimiter(long capacity, double refillRate, StringRedisTemplate redisTemplate) {
+        super(LUA_SCRIPT, redisTemplate);
+        RateLimitConstants.requireValidCapacity(capacity);
+        RateLimitConstants.requireValidRate(refillRate, "refill rate");
         this.capacity = capacity;
         this.refillRate = refillRate;
-        this.redisTemplate = redisTemplate;
-        this.redisScript = RedisScript.of(LUA_SCRIPT, List.class);
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public RateLimiterResult allow(String key) {
         long nowMs = System.currentTimeMillis();
-        List<Long> result = redisTemplate.execute(
-                redisScript,
-                Collections.singletonList(KEY_PREFIX + key),
+        return executeScript(KEY_PREFIX, key,
                 String.valueOf(nowMs),
                 String.valueOf(capacity),
-                String.valueOf(refillRate)
-        );
-
-        if (result == null || result.size() < 2)
-            throw new RuntimeException("Unexpected Redis response");
-
-        boolean allowed = result.get(0) == 1L;
-        long retryTime = result.get(1) == 1L ? 1000L : 0L;
-        return new RateLimiterResult(allowed, retryTime);
+                String.valueOf(refillRate));
     }
 }

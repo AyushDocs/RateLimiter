@@ -1,63 +1,59 @@
 package com.example.demo.config;
 
-import org.springframework.data.redis.core.StringRedisTemplate;
-
+import com.example.demo.domain.Algorithm;
 import com.example.demo.domain.RateLimiter;
 import com.example.demo.metrics.InstrumentedRateLimiter;
-import com.example.demo.services.DistributedFixedWindowRateLimiterService;
-import com.example.demo.services.DistributedLeakyBucketRateLimiterService;
-import com.example.demo.services.DistributedSlidingWindowRateLimiterService;
-import com.example.demo.services.DistributedTokenBucketRateLimiterService;
-import com.example.demo.services.FixedWindowRateLimiterService;
-import com.example.demo.services.LeakyBucketRateLimiterService;
-import com.example.demo.services.SlidingWindowRateLimiterService;
-import com.example.demo.services.TokenBucketRateLimiterService;
+import com.example.demo.services.*;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 public class RateLimiterFactory {
+
+    private static final Map<Algorithm, Function<RateLimiterProperties, RateLimiter>> LOCAL_REGISTRY = Map.of(
+        Algorithm.FIXED_WINDOW, p -> new FixedWindowRateLimiter(
+                p.getFixedWindow().getServiceRate(), p.getMaxKeys()),
+        Algorithm.SLIDING_WINDOW, p -> new SlidingWindowRateLimiter(
+                p.getSlidingWindow().getServiceRate(), p.getMaxKeys()),
+        Algorithm.TOKEN_BUCKET, p -> new TokenBucketRateLimiter(
+                p.getTokenBucket().getCapacity(),
+                p.getTokenBucket().getRefillRate(),
+                p.getMaxKeys()),
+        Algorithm.LEAKY_BUCKET, p -> new LeakyBucketRateLimiter(
+                p.getLeakyBucket().getCapacity(),
+                p.getLeakyBucket().getLeakRate(),
+                p.getMaxKeys())
+    );
+
+    private static final Map<Algorithm, BiFunction<RateLimiterProperties, StringRedisTemplate, RateLimiter>> DISTRIBUTED_REGISTRY = Map.of(
+        Algorithm.FIXED_WINDOW, (p, r) -> new DistributedFixedWindowRateLimiter(
+                p.getFixedWindow().getServiceRate(), r),
+        Algorithm.SLIDING_WINDOW, (p, r) -> new DistributedSlidingWindowRateLimiter(
+                p.getSlidingWindow().getServiceRate(), r),
+        Algorithm.TOKEN_BUCKET, (p, r) -> new DistributedTokenBucketRateLimiter(
+                p.getTokenBucket().getCapacity(),
+                p.getTokenBucket().getRefillRate(), r),
+        Algorithm.LEAKY_BUCKET, (p, r) -> new DistributedLeakyBucketRateLimiter(
+                p.getLeakyBucket().getCapacity(),
+                p.getLeakyBucket().getLeakRate(), r)
+    );
 
     private RateLimiterFactory() {}
 
     public static RateLimiter create(RateLimiterProperties props, StringRedisTemplate redis, MeterRegistry registry) {
         RateLimiter limiter = switch (props.getMode()) {
-            case DISTRIBUTED -> createDistributed(props, redis);
-            case LOCAL -> createLocal(props);
+            case DISTRIBUTED -> {
+                if (redis == null)
+                    throw new IllegalStateException("Distributed mode requires Redis. Ensure spring.data.redis is configured.");
+                yield DISTRIBUTED_REGISTRY.get(props.getAlgorithm()).apply(props, redis);
+            }
+            case LOCAL -> LOCAL_REGISTRY.get(props.getAlgorithm()).apply(props);
         };
-        return new InstrumentedRateLimiter(limiter, props.getAlgorithm(), registry);
-    }
-
-    private static RateLimiter createLocal(RateLimiterProperties props) {
-        return switch (props.getAlgorithm()) {
-            case FIXED_WINDOW -> new FixedWindowRateLimiterService(
-                    props.getFixedWindow().getServiceRate(), props.getMaxKeys());
-            case SLIDING_WINDOW -> new SlidingWindowRateLimiterService(
-                    props.getSlidingWindow().getServiceRate(), props.getMaxKeys());
-            case TOKEN_BUCKET -> new TokenBucketRateLimiterService(
-                    props.getTokenBucket().getCapacity(),
-                    props.getTokenBucket().getRefillRate(),
-                    props.getMaxKeys());
-            case LEAKY_BUCKET -> new LeakyBucketRateLimiterService(
-                    props.getLeakyBucket().getCapacity(),
-                    props.getLeakyBucket().getLeakRate(),
-                    props.getMaxKeys());
-        };
-    }
-
-    private static RateLimiter createDistributed(RateLimiterProperties props, StringRedisTemplate redis) {
-        if (redis == null)
-            throw new IllegalStateException("Distributed mode requires Redis. Ensure spring.data.redis is configured.");
-        return switch (props.getAlgorithm()) {
-            case FIXED_WINDOW -> new DistributedFixedWindowRateLimiterService(
-                    props.getFixedWindow().getServiceRate(), redis);
-            case SLIDING_WINDOW -> new DistributedSlidingWindowRateLimiterService(
-                    props.getSlidingWindow().getServiceRate(), redis);
-            case TOKEN_BUCKET -> new DistributedTokenBucketRateLimiterService(
-                    props.getTokenBucket().getCapacity(),
-                    props.getTokenBucket().getRefillRate(), redis);
-            case LEAKY_BUCKET -> new DistributedLeakyBucketRateLimiterService(
-                    props.getLeakyBucket().getCapacity(),
-                    props.getLeakyBucket().getLeakRate(), redis);
-        };
+        String tag = props.getAlgorithm().name().toLowerCase();
+        return new InstrumentedRateLimiter(limiter, tag, registry);
     }
 }

@@ -60,7 +60,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void fixedWindow_allowsUpToLimit() {
         assumeRedis();
-        var limiter = new DistributedFixedWindowRateLimiterService(5, redisTemplate);
+        var limiter = new DistributedFixedWindowRateLimiter(5, redisTemplate);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -70,7 +70,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void fixedWindow_independentKeys() {
         assumeRedis();
-        var limiter = new DistributedFixedWindowRateLimiterService(2, redisTemplate);
+        var limiter = new DistributedFixedWindowRateLimiter(2, redisTemplate);
         assertTrue(limiter.allow("a").allowed());
         assertTrue(limiter.allow("b").allowed());
         assertTrue(limiter.allow("a").allowed());
@@ -81,7 +81,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void slidingWindow_allowsUpToLimit() {
         assumeRedis();
-        var limiter = new DistributedSlidingWindowRateLimiterService(5, redisTemplate);
+        var limiter = new DistributedSlidingWindowRateLimiter(5, redisTemplate);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -91,7 +91,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void slidingWindow_independentKeys() {
         assumeRedis();
-        var limiter = new DistributedSlidingWindowRateLimiterService(2, redisTemplate);
+        var limiter = new DistributedSlidingWindowRateLimiter(2, redisTemplate);
         assertTrue(limiter.allow("a").allowed());
         assertTrue(limiter.allow("b").allowed());
         assertTrue(limiter.allow("a").allowed());
@@ -102,7 +102,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void tokenBucket_allowsRequests() {
         assumeRedis();
-        var limiter = new DistributedTokenBucketRateLimiterService(5, 100, redisTemplate);
+        var limiter = new DistributedTokenBucketRateLimiter(5, 100, redisTemplate);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -111,7 +111,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void tokenBucket_rejectsWhenEmpty() {
         assumeRedis();
-        var limiter = new DistributedTokenBucketRateLimiterService(3, 0.001, redisTemplate);
+        var limiter = new DistributedTokenBucketRateLimiter(3, 0.001, redisTemplate);
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
@@ -121,7 +121,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void leakyBucket_allowsRequests() {
         assumeRedis();
-        var limiter = new DistributedLeakyBucketRateLimiterService(5, 100, redisTemplate);
+        var limiter = new DistributedLeakyBucketRateLimiter(5, 100, redisTemplate);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -130,7 +130,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void leakyBucket_rejectsWhenFull() {
         assumeRedis();
-        var limiter = new DistributedLeakyBucketRateLimiterService(3, 0.001, redisTemplate);
+        var limiter = new DistributedLeakyBucketRateLimiter(3, 0.001, redisTemplate);
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
@@ -140,14 +140,14 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void leakyBucket_nullKeyThrows() {
         assumeRedis();
-        var limiter = new DistributedLeakyBucketRateLimiterService(5, 10, redisTemplate);
+        var limiter = new DistributedLeakyBucketRateLimiter(5, 10, redisTemplate);
         assertThrows(IllegalArgumentException.class, () -> limiter.allow(null));
     }
 
     @Test
     void fixedWindow_concurrentSameKey() throws Exception {
         assumeRedis();
-        var limiter = new DistributedFixedWindowRateLimiterService(100, redisTemplate);
+        var limiter = new DistributedFixedWindowRateLimiter(100, redisTemplate);
         int threadCount = 50;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch latch = new CountDownLatch(threadCount);
@@ -173,7 +173,7 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void slidingWindow_concurrentSameKey() throws Exception {
         assumeRedis();
-        var limiter = new DistributedSlidingWindowRateLimiterService(100, redisTemplate);
+        var limiter = new DistributedSlidingWindowRateLimiter(100, redisTemplate);
         int threadCount = 50;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch latch = new CountDownLatch(threadCount);
@@ -199,8 +199,8 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void distributed_twoInstances_sameLimit() {
         assumeRedis();
-        var limiterA = new DistributedFixedWindowRateLimiterService(3, redisTemplate);
-        var limiterB = new DistributedFixedWindowRateLimiterService(3, redisTemplate);
+        var limiterA = new DistributedFixedWindowRateLimiter(3, redisTemplate);
+        var limiterB = new DistributedFixedWindowRateLimiter(3, redisTemplate);
 
         assertTrue(limiterA.allow("shared-key").allowed());
         assertTrue(limiterB.allow("shared-key").allowed());
@@ -211,8 +211,8 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void tokenBucket_twoInstances_shareTokens() {
         assumeRedis();
-        var limiterA = new DistributedTokenBucketRateLimiterService(3, 0.001, redisTemplate);
-        var limiterB = new DistributedTokenBucketRateLimiterService(3, 0.001, redisTemplate);
+        var limiterA = new DistributedTokenBucketRateLimiter(3, 0.001, redisTemplate);
+        var limiterB = new DistributedTokenBucketRateLimiter(3, 0.001, redisTemplate);
 
         assertTrue(limiterA.allow("shared-key").allowed());
         assertTrue(limiterB.allow("shared-key").allowed());
@@ -223,8 +223,8 @@ class DistributedRateLimiterIntegrationTest {
     @Test
     void leakyBucket_twoInstances_shareState() {
         assumeRedis();
-        var limiterA = new DistributedLeakyBucketRateLimiterService(3, 0.001, redisTemplate);
-        var limiterB = new DistributedLeakyBucketRateLimiterService(3, 0.001, redisTemplate);
+        var limiterA = new DistributedLeakyBucketRateLimiter(3, 0.001, redisTemplate);
+        var limiterB = new DistributedLeakyBucketRateLimiter(3, 0.001, redisTemplate);
 
         assertTrue(limiterA.allow("shared-key").allowed());
         assertTrue(limiterB.allow("shared-key").allowed());

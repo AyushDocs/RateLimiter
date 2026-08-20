@@ -1,15 +1,12 @@
 package com.example.demo.services;
 
-import com.example.demo.domain.RateLimiter;
 import com.example.demo.domain.RateLimiterResult;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
 
-import java.util.Collections;
 import java.util.List;
 
-public class DistributedLeakyBucketRateLimiterService implements RateLimiter {
+public class DistributedLeakyBucketRateLimiter extends AbstractDistributedRateLimiter {
     private static final String KEY_PREFIX = "ratelimiter:lb:";
 
     private static final String LUA_SCRIPT = """
@@ -49,40 +46,26 @@ public class DistributedLeakyBucketRateLimiterService implements RateLimiter {
 
     private final long capacity;
     private final double leakRate;
-    private final StringRedisTemplate redisTemplate;
-    private final RedisScript<List> redisScript;
 
-    public DistributedLeakyBucketRateLimiterService(long capacity, double leakRate, StringRedisTemplate redisTemplate) {
-        if (capacity <= 0 || capacity > 1_000_000)
-            throw new IllegalArgumentException("capacity must be greater than 0");
-        if (leakRate <= 0 || leakRate > 1_000_000)
-            throw new IllegalArgumentException("leak rate must be greater than 0");
+    public DistributedLeakyBucketRateLimiter(long capacity, double leakRate, StringRedisTemplate redisTemplate) {
+        super(LUA_SCRIPT, redisTemplate);
+        RateLimitConstants.requireValidCapacity(capacity);
+        RateLimitConstants.requireValidRate(leakRate, "leak rate");
         this.capacity = capacity;
         this.leakRate = leakRate;
-        this.redisTemplate = redisTemplate;
-        this.redisScript = RedisScript.of(LUA_SCRIPT, List.class);
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public RateLimiterResult allow(String key) {
-        if (key == null)
-            throw new IllegalArgumentException("key cannot be null");
+    protected long parseRetryTime(List<Long> result) {
+        return result.get(1);
+    }
 
+    @Override
+    public RateLimiterResult allow(String key) {
         long nowMs = System.currentTimeMillis();
-        List<Long> result = redisTemplate.execute(
-                redisScript,
-                Collections.singletonList(KEY_PREFIX + key),
+        return executeScript(KEY_PREFIX, key,
                 String.valueOf(nowMs),
                 String.valueOf(capacity),
-                String.valueOf(leakRate)
-        );
-
-        if (result == null || result.size() < 2)
-            throw new RuntimeException("Unexpected Redis response");
-
-        boolean allowed = result.get(0) == 1L;
-        long retryTime = result.get(1) == 1L ? result.get(1) : 0L;
-        return new RateLimiterResult(allowed, retryTime);
+                String.valueOf(leakRate));
     }
 }

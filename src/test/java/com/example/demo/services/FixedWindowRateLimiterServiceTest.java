@@ -10,11 +10,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class FixedWindowRateLimiterServiceTest {
+class FixedWindowRateLimiterTest {
 
     @Test
     void normalRequest() {
-        var limiter = new FixedWindowRateLimiterService(10);
+        var limiter = new FixedWindowRateLimiter(10);
         var result = limiter.allow("key");
         assertTrue(result.allowed());
         assertEquals(0L, result.retryTime());
@@ -22,7 +22,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void exactlyAtLimit() {
-        var limiter = new FixedWindowRateLimiterService(5);
+        var limiter = new FixedWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed(),
                     "Request " + (i + 1) + " should be allowed");
@@ -31,7 +31,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void oneOverLimit() {
-        var limiter = new FixedWindowRateLimiterService(5);
+        var limiter = new FixedWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -42,7 +42,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void newWindow() throws InterruptedException {
-        var limiter = new FixedWindowRateLimiterService(5);
+        var limiter = new FixedWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -53,7 +53,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void multipleKeys() {
-        var limiter = new FixedWindowRateLimiterService(2);
+        var limiter = new FixedWindowRateLimiter(2);
         assertTrue(limiter.allow("a").allowed());
         assertTrue(limiter.allow("b").allowed());
         assertTrue(limiter.allow("a").allowed());
@@ -64,7 +64,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void sameKeyConcurrently() throws InterruptedException {
-        var limiter = new FixedWindowRateLimiterService(100);
+        var limiter = new FixedWindowRateLimiter(100);
         int threadCount = 200;
         var latch = new CountDownLatch(threadCount);
         var allowed = new AtomicInteger(0);
@@ -87,7 +87,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void serviceRateZero() {
-        var limiter = new FixedWindowRateLimiterService(0);
+        var limiter = new FixedWindowRateLimiter(0);
         var result = limiter.allow("key");
         assertFalse(result.allowed());
         assertEquals(10000L, result.retryTime());
@@ -95,13 +95,13 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void maximumConfiguredRate() {
-        var limiter = new FixedWindowRateLimiterService(1_000_000);
+        var limiter = new FixedWindowRateLimiter(1_000_000);
         assertTrue(limiter.allow("key").allowed());
     }
 
     @Test
     void veryLongIdlePeriod() throws InterruptedException {
-        var limiter = new FixedWindowRateLimiterService(5);
+        var limiter = new FixedWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -112,7 +112,7 @@ class FixedWindowRateLimiterServiceTest {
 
     @Test
     void invalidServiceRate() {
-        assertThrows(RuntimeException.class, () -> new FixedWindowRateLimiterService(-1));
-        assertThrows(RuntimeException.class, () -> new FixedWindowRateLimiterService(1_000_001));
+        assertThrows(RuntimeException.class, () -> new FixedWindowRateLimiter(-1));
+        assertThrows(RuntimeException.class, () -> new FixedWindowRateLimiter(1_000_001));
     }
 }

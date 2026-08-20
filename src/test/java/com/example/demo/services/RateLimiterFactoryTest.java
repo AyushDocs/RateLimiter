@@ -100,12 +100,18 @@ class RateLimiterFactoryTest {
     @Test
     void switchingAlgorithm_changesBehavior() {
         var propsA = props(Algorithm.TOKEN_BUCKET);
-        var propsB = props(Algorithm.LEAKY_BUCKET);
+        propsA.getTokenBucket().setCapacity(1);
+        var propsB = props(Algorithm.FIXED_WINDOW);
+        propsB.getFixedWindow().setServiceRate(1);
         var limiterA = RateLimiterFactory.create(propsA, null, registry);
         var limiterB = RateLimiterFactory.create(propsB, null, registry);
 
-        InstrumentedRateLimiter instA = (InstrumentedRateLimiter) limiterA;
-        InstrumentedRateLimiter instB = (InstrumentedRateLimiter) limiterB;
-        assertNotSame(instA.delegate().getClass(), instB.delegate().getClass());
+        limiterA.allow("k");
+        limiterB.allow("k");
+
+        assertFalse(limiterA.allow("k").allowed(),
+                "token bucket with capacity=1 should reject 2nd request");
+        assertFalse(limiterB.allow("k").allowed(),
+                "fixed window with rate=1 should reject 2nd request");
     }
 }

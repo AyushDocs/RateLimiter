@@ -10,11 +10,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class TokenBucketRateLimiterServiceTest {
+class TokenBucketRateLimiterTest {
 
     @Test
     void initialCapacity() {
-        var limiter = new TokenBucketRateLimiterService(5, 10);
+        var limiter = new TokenBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed(),
                     "Request " + (i + 1) + " should be allowed");
@@ -24,7 +24,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void burst() {
-        var limiter = new TokenBucketRateLimiterService(10, 1);
+        var limiter = new TokenBucketRateLimiter(10, 1);
         for (int i = 0; i < 10; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -33,7 +33,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void partialRefill() throws InterruptedException {
-        var limiter = new TokenBucketRateLimiterService(5, 10);
+        var limiter = new TokenBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -45,7 +45,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void fullRefill() throws InterruptedException {
-        var limiter = new TokenBucketRateLimiterService(5, 10);
+        var limiter = new TokenBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -59,7 +59,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void rejection() {
-        var limiter = new TokenBucketRateLimiterService(3, 10);
+        var limiter = new TokenBucketRateLimiter(3, 10);
         for (int i = 0; i < 3; i++) {
             limiter.allow("key");
         }
@@ -70,7 +70,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void retryAfter() {
-        var limiter = new TokenBucketRateLimiterService(5, 10);
+        var limiter = new TokenBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -81,7 +81,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void normalRequest() {
-        var limiter = new TokenBucketRateLimiterService(10, 10);
+        var limiter = new TokenBucketRateLimiter(10, 10);
         var result = limiter.allow("key");
         assertTrue(result.allowed());
         assertEquals(0L, result.retryTime());
@@ -89,7 +89,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void multipleKeys() {
-        var limiter = new TokenBucketRateLimiterService(3, 10);
+        var limiter = new TokenBucketRateLimiter(3, 10);
         for (int i = 0; i < 3; i++) {
             assertTrue(limiter.allow("a").allowed());
             assertTrue(limiter.allow("b").allowed());
@@ -100,7 +100,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void sameKeyConcurrently() throws InterruptedException {
-        var limiter = new TokenBucketRateLimiterService(100, 1);
+        var limiter = new TokenBucketRateLimiter(100, 1);
         int threadCount = 200;
         var latch = new CountDownLatch(threadCount);
         var allowed = new AtomicInteger(0);
@@ -122,7 +122,7 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void veryLongIdlePeriod() throws InterruptedException {
-        var limiter = new TokenBucketRateLimiterService(5, 10);
+        var limiter = new TokenBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -135,15 +135,15 @@ class TokenBucketRateLimiterServiceTest {
 
     @Test
     void invalidCapacity() {
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(0, 10));
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(-1, 10));
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(1_000_001, 10));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(0, 10));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(-1, 10));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(1_000_001, 10));
     }
 
     @Test
     void invalidRefillRate() {
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(10, 0));
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(10, -1));
-        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiterService(10, 1_000_001));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(10, 0));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(10, -1));
+        assertThrows(IllegalArgumentException.class, () -> new TokenBucketRateLimiter(10, 1_000_001));
     }
 }

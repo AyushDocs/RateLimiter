@@ -10,11 +10,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class LeakyBucketRateLimiterServiceTest {
+class LeakyBucketRateLimiterTest {
 
     @Test
     void normalRequest() {
-        var limiter = new LeakyBucketRateLimiterService(10, 10);
+        var limiter = new LeakyBucketRateLimiter(10, 10);
         var result = limiter.allow("key");
         assertTrue(result.allowed());
         assertEquals(0L, result.retryTime());
@@ -22,7 +22,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void fillToCapacity() {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed(),
                     "Request " + (i + 1) + " should be allowed");
@@ -31,7 +31,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void overflow() {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -42,7 +42,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void leakOverTime() throws InterruptedException {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -53,13 +53,13 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void nullKey() {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         assertThrows(IllegalArgumentException.class, () -> limiter.allow(null));
     }
 
     @Test
     void retryAfter() {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -70,7 +70,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void multipleKeys() {
-        var limiter = new LeakyBucketRateLimiterService(3, 10);
+        var limiter = new LeakyBucketRateLimiter(3, 10);
         for (int i = 0; i < 3; i++) {
             assertTrue(limiter.allow("a").allowed());
             assertTrue(limiter.allow("b").allowed());
@@ -81,7 +81,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void sameKeyConcurrently() throws InterruptedException {
-        var limiter = new LeakyBucketRateLimiterService(100, 1);
+        var limiter = new LeakyBucketRateLimiter(100, 1);
         int threadCount = 200;
         var latch = new CountDownLatch(threadCount);
         var allowed = new AtomicInteger(0);
@@ -103,7 +103,7 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void veryLongIdlePeriod() throws InterruptedException {
-        var limiter = new LeakyBucketRateLimiterService(5, 10);
+        var limiter = new LeakyBucketRateLimiter(5, 10);
         for (int i = 0; i < 5; i++) {
             limiter.allow("key");
         }
@@ -116,15 +116,15 @@ class LeakyBucketRateLimiterServiceTest {
 
     @Test
     void invalidCapacity() {
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(0, 10));
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(-1, 10));
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(1_000_001, 10));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(0, 10));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(-1, 10));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(1_000_001, 10));
     }
 
     @Test
     void invalidLeakRate() {
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(10, 0));
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(10, -1));
-        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiterService(10, 1_000_001));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(10, 0));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(10, -1));
+        assertThrows(IllegalArgumentException.class, () -> new LeakyBucketRateLimiter(10, 1_000_001));
     }
 }

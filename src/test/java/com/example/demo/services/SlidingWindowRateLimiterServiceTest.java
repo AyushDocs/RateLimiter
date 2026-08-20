@@ -10,11 +10,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SlidingWindowRateLimiterServiceTest {
+class SlidingWindowRateLimiterTest {
 
     @Test
     void normalRequest() {
-        var limiter = new SlidingWindowRateLimiterService(10);
+        var limiter = new SlidingWindowRateLimiter(10);
         var result = limiter.allow("key");
         assertTrue(result.allowed());
         assertEquals(0L, result.retryTime());
@@ -22,7 +22,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void exactlyAtLimit() {
-        var limiter = new SlidingWindowRateLimiterService(5);
+        var limiter = new SlidingWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed(),
                     "Request " + (i + 1) + " should be allowed");
@@ -31,7 +31,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void oneOverLimit() {
-        var limiter = new SlidingWindowRateLimiterService(5);
+        var limiter = new SlidingWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -42,7 +42,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void newWindow() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(5);
+        var limiter = new SlidingWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -53,7 +53,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void multipleKeys() {
-        var limiter = new SlidingWindowRateLimiterService(2);
+        var limiter = new SlidingWindowRateLimiter(2);
         assertTrue(limiter.allow("a").allowed());
         assertTrue(limiter.allow("b").allowed());
         assertTrue(limiter.allow("a").allowed());
@@ -64,7 +64,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void sameKeyConcurrently() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(100);
+        var limiter = new SlidingWindowRateLimiter(100);
         int threadCount = 200;
         var latch = new CountDownLatch(threadCount);
         var allowed = new AtomicInteger(0);
@@ -86,7 +86,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void serviceRateZero() {
-        var limiter = new SlidingWindowRateLimiterService(0);
+        var limiter = new SlidingWindowRateLimiter(0);
         var result = limiter.allow("key");
         assertFalse(result.allowed());
         assertEquals(10000L, result.retryTime());
@@ -94,13 +94,13 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void maximumConfiguredRate() {
-        var limiter = new SlidingWindowRateLimiterService(1_000_000);
+        var limiter = new SlidingWindowRateLimiter(1_000_000);
         assertTrue(limiter.allow("key").allowed());
     }
 
     @Test
     void veryLongIdlePeriod() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(5);
+        var limiter = new SlidingWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -111,7 +111,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void expirationOfOldRequests() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(3);
+        var limiter = new SlidingWindowRateLimiter(3);
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
         assertTrue(limiter.allow("key").allowed());
@@ -125,7 +125,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void boundaryTimestamps() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(2);
+        var limiter = new SlidingWindowRateLimiter(2);
         assertTrue(limiter.allow("key").allowed());
         Thread.sleep(600);
         assertTrue(limiter.allow("key").allowed());
@@ -135,7 +135,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void burstAroundFixedWindowBoundaries() throws InterruptedException {
-        var limiter = new SlidingWindowRateLimiterService(5);
+        var limiter = new SlidingWindowRateLimiter(5);
         for (int i = 0; i < 5; i++) {
             assertTrue(limiter.allow("key").allowed());
         }
@@ -147,7 +147,7 @@ class SlidingWindowRateLimiterServiceTest {
 
     @Test
     void invalidServiceRate() {
-        assertThrows(RuntimeException.class, () -> new SlidingWindowRateLimiterService(-1));
-        assertThrows(RuntimeException.class, () -> new SlidingWindowRateLimiterService(1_000_001));
+        assertThrows(RuntimeException.class, () -> new SlidingWindowRateLimiter(-1));
+        assertThrows(RuntimeException.class, () -> new SlidingWindowRateLimiter(1_000_001));
     }
 }

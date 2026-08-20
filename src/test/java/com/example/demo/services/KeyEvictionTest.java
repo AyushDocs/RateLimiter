@@ -19,23 +19,18 @@ class KeyEvictionTest {
     static Stream<Arguments> allLimitersSmallCapacity() {
         return Stream.of(
                 Arguments.of("FixedWindow",
-                        (RateLimiter) new FixedWindowRateLimiterService(100, 5)),
+                        (RateLimiter) new FixedWindowRateLimiter(100, 5)),
                 Arguments.of("SlidingWindow",
-                        (RateLimiter) new SlidingWindowRateLimiterService(100, 5)),
+                        (RateLimiter) new SlidingWindowRateLimiter(100, 5)),
                 Arguments.of("TokenBucket",
-                        (RateLimiter) new TokenBucketRateLimiterService(100, 10, 5)),
+                        (RateLimiter) new TokenBucketRateLimiter(100, 10, 5)),
                 Arguments.of("LeakyBucket",
-                        (RateLimiter) new LeakyBucketRateLimiterService(100, 10, 5))
+                        (RateLimiter) new LeakyBucketRateLimiter(100, 10, 5))
         );
     }
 
     private int getMapSize(RateLimiter limiter) throws Exception {
-        Field field;
-        try {
-            field = limiter.getClass().getDeclaredField("rateLimitState");
-        } catch (NoSuchFieldException e) {
-            field = limiter.getClass().getDeclaredField("buckets");
-        }
+        Field field = AbstractLocalRateLimiter.class.getDeclaredField("stateMap");
         field.setAccessible(true);
         ConcurrentHashMap<?, ?> map = (ConcurrentHashMap<?, ?>) field.get(limiter);
         return map.size();
@@ -83,43 +78,43 @@ class KeyEvictionTest {
 
     @Test
     void fixedWindowInvalidMaxKeys() {
-        assertThrows(RuntimeException.class,
-                () -> new FixedWindowRateLimiterService(100, 0));
-        assertThrows(RuntimeException.class,
-                () -> new FixedWindowRateLimiterService(100, -1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new FixedWindowRateLimiter(100, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new FixedWindowRateLimiter(100, -1));
     }
 
     @Test
     void slidingWindowInvalidMaxKeys() {
-        assertThrows(RuntimeException.class,
-                () -> new SlidingWindowRateLimiterService(100, 0));
-        assertThrows(RuntimeException.class,
-                () -> new SlidingWindowRateLimiterService(100, -1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SlidingWindowRateLimiter(100, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SlidingWindowRateLimiter(100, -1));
     }
 
     @Test
     void tokenBucketInvalidMaxKeys() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TokenBucketRateLimiterService(100, 10, 0));
+                () -> new TokenBucketRateLimiter(100, 10, 0));
         assertThrows(IllegalArgumentException.class,
-                () -> new TokenBucketRateLimiterService(100, 10, -1));
+                () -> new TokenBucketRateLimiter(100, 10, -1));
     }
 
     @Test
     void leakyBucketInvalidMaxKeys() {
         assertThrows(IllegalArgumentException.class,
-                () -> new LeakyBucketRateLimiterService(100, 10, 0));
+                () -> new LeakyBucketRateLimiter(100, 10, 0));
         assertThrows(IllegalArgumentException.class,
-                () -> new LeakyBucketRateLimiterService(100, 10, -1));
+                () -> new LeakyBucketRateLimiter(100, 10, -1));
     }
 
     @Test
     void slidingWindowDequeDoesNotGrowBeyondServiceRate() throws Exception {
-        var limiter = new SlidingWindowRateLimiterService(10, 1000);
+        var limiter = new SlidingWindowRateLimiter(10, 1000);
         for (int i = 0; i < 50; i++) {
             limiter.allow("key");
         }
-        Field field = SlidingWindowRateLimiterService.class.getDeclaredField("rateLimitState");
+        Field field = AbstractLocalRateLimiter.class.getDeclaredField("stateMap");
         field.setAccessible(true);
         @SuppressWarnings("unchecked")
         ConcurrentHashMap<String, ?> map = (ConcurrentHashMap<String, ?>) field.get(limiter);
@@ -133,7 +128,7 @@ class KeyEvictionTest {
 
     @Test
     void maxKeysOneAcceptsAndEvicts() throws Exception {
-        var limiter = new FixedWindowRateLimiterService(100, 1);
+        var limiter = new FixedWindowRateLimiter(100, 1);
         assertTrue(limiter.allow("only-one").allowed());
         assertTrue(limiter.allow("only-one").allowed());
         assertTrue(limiter.allow("new-key").allowed());
@@ -142,7 +137,7 @@ class KeyEvictionTest {
 
     @Test
     void backwardCompatibleDefaultMaxKeys() {
-        var limiter = new FixedWindowRateLimiterService(100);
+        var limiter = new FixedWindowRateLimiter(100);
         assertDoesNotThrow(() -> {
             for (int i = 0; i < 1000; i++) {
                 limiter.allow("key-" + i);
