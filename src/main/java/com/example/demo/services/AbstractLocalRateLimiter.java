@@ -1,10 +1,9 @@
 package com.example.demo.services;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 import com.example.demo.domain.ObservableRateLimiter;
 import com.example.demo.domain.RateLimiterResult;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class AbstractLocalRateLimiter<S> implements ObservableRateLimiter {
     protected final int maxKeys;
