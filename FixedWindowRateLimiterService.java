@@ -1,9 +1,9 @@
-class FixedWindowRateLimiterService implements RateLimiter{
+class FixedWindowRateLimiterService implements RateLimiter {
 
     @Override
-    public boolean allow(String key) {
+    public RateLimiterResult allow(String key) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'allow'");
     }
-    
+
 }
